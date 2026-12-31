@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Theo mockup MobileConnect.dc.html -->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:zxing="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.MAUI.Controls"
+             x:Class="SyncMobile.Phone.ScanPage"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="#0f172a">
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="44,*" ColumnSpacing="12" Padding="16,8">
+            <ImageButton Source="ic_back_white.png" Padding="11" HeightRequest="44" WidthRequest="44" CornerRadius="10" BackgroundColor="#1e293b"
+                         Clicked="OnBack" SemanticProperties.Description="Quay lại" />
+            <Label Grid.Column="1" Text="Kết nối máy tính" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="16" TextColor="#f8fafc" />
+        </Grid>
+
+        <Border Grid.Row="1" Margin="20,14,20,0" StrokeThickness="0" StrokeShape="RoundRectangle 20" BackgroundColor="#1e293b">
+            <Grid>
+                <zxing:CameraBarcodeReaderView x:Name="Camera" IsDetecting="False" BarcodesDetected="OnDetected" />
+                <!-- Bốn góc khung quét -->
+                <Grid WidthRequest="210" HeightRequest="210" HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True">
+                    <Path Stroke="#38bdf8" StrokeThickness="4" StrokeLineCap="Round" Data="M2,40 V16 A14,14 0 0 1 16,2 H40 M170,2 H194 A14,14 0 0 1 208,16 V40 M208,170 V194 A14,14 0 0 1 194,208 H170 M40,208 H16 A14,14 0 0 1 2,194 V170" />
+                </Grid>
+                <Border VerticalOptions="End" StrokeThickness="0" BackgroundColor="#B30f172a" Padding="16,12" InputTransparent="True">
+                    <Label x:Name="Hint" Text="Hướng camera vào mã QR trên màn hình máy tính" Style="{StaticResource PhoneText}" FontSize="13"
+                           TextColor="#e2e8f0" HorizontalTextAlignment="Center" />
+                </Border>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Margin="0,14,0,0" StrokeThickness="0" StrokeShape="RoundRectangle 22,22,0,0" BackgroundColor="#f8fafc" Padding="24,20,24,26">
+            <VerticalStackLayout Spacing="14">
+                <Border StrokeShape="RoundRectangle 12" Stroke="#bfdbfe" BackgroundColor="#eff6ff" Padding="14,12">
+                    <Grid ColumnDefinitions="18,*" ColumnSpacing="10">
+                        <Image Source="ic_info_blue.png" WidthRequest="18" HeightRequest="18" VerticalOptions="Start" />
+                        <Label Grid.Column="1" Style="{StaticResource PhoneText}" FontSize="12.5" TextColor="#1e40af"
+                               Text="Trên máy tính, mở SyncMobile và bấm “Thêm điện thoại”. Máy tính mới sẽ được hỏi chọn folder; máy đã từng kết nối thì tiếp tục luôn." />
+                    </Grid>
+                </Border>
+                <Button Text="Dán mã đã sao chép" Style="{StaticResource PhoneOutline}" Clicked="OnPaste" />
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentPage>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Công cụ dòng lệnh chạy lõi đồng bộ trên folder thật (PC). Nhẹ, không MAUI — dùng để chạy
+         thật và kiểm thử end-to-end hai folder qua TCP ngay trên máy tính. -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>syncmobile</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SyncMobile.Core\SyncMobile.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Lõi đồng bộ: .NET thuần, không phụ thuộc MAUI/UI, nên test được trên PC và dùng chung
+         cho cả app Android lẫn app Windows. Dùng System.IO + System.Net.Sockets (có trên cả
+         hai nền tảng), không thêm thư viện ngoài nào (giảm rủi ro license + dung lượng). -->
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+</Project>

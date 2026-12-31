@@ -1,0 +1,31 @@
+# Kết quả build
+bin/
+obj/
+artifacts/
+TestResults/
+*.binlog
+*.log
+
+# IDE và công cụ
+.vs/
+.idea/
+*.user
+*.suo
+.claude/settings.local.json
+
+# Gói cài đặt và khoá ký: không bao giờ đưa lên git
+*.apk
+*.aab
+*.msix
+*.keystore
+*.jks
+*.pfx
+*.pem
+.env
+
+# Dữ liệu của app (thùng rác, trạng thái đồng bộ)
+.syncmobile/
+
+# Hệ điều hành
+Thumbs.db
+.DS_Store

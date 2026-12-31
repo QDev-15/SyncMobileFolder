@@ -1,0 +1,94 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<!-- Chỉ Android + Windows (anh Quỳnh không có máy Mac; iOS thêm sau nếu cần), đồng bộ với
+		     các app khác trong workspace. net11.0 khớp workload đã cài trên máy (android 11.0.100,
+		     maui-windows 11.0.0). -->
+		<TargetFrameworks>net11.0-android</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
+
+		<!-- Note for MacCatalyst:
+		The default runtime is maccatalyst-x64, except in Release config, in which case the default is maccatalyst-x64;maccatalyst-arm64.
+		When specifying both architectures, use the plural <RuntimeIdentifiers> instead of the singular <RuntimeIdentifier>.
+		The Mac App Store will NOT accept apps with ONLY maccatalyst-arm64 indicated;
+		either BOTH runtimes must be indicated or ONLY macatalyst-x64. -->
+		<!-- For example: <RuntimeIdentifiers>maccatalyst-x64;maccatalyst-arm64</RuntimeIdentifiers> -->
+
+		<OutputType>Exe</OutputType>
+		<RootNamespace>SyncMobile</RootNamespace>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<!-- CommunityToolkit.Mvvm 8.4.0 cần preview để dùng [ObservableProperty] trên partial property -->
+		<LangVersion>preview</LangVersion>
+
+
+
+		<!-- Display name -->
+		<ApplicationTitle>SyncMobile</ApplicationTitle>
+
+		<!-- App Identifier -->
+		<ApplicationId>btk.syncmobile</ApplicationId>
+
+		<!-- Versions -->
+		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+
+		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
+		<WindowsPackageType>None</WindowsPackageType>
+
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">17.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- App Icon -->
+		<MauiIcon Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'windows'" Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#2563EB" />
+		<!-- Windows: icon bo góc, nền trong suốt -->
+		<MauiIcon Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" Include="Resources\AppIcon\appicon_win.svg" />
+
+		<!-- Splash Screen -->
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#2563EB" BaseSize="128,128" />
+
+		<!-- Images -->
+		<MauiImage Include="Resources\Images\*" />
+		<MauiImage Update="Resources\Images\dotnet_bot.png" BaseSize="222,185" />
+		
+		<!-- Custom Fonts -->
+		<MauiFont Include="Resources\Fonts\*" />
+
+		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
+		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+		<!-- Quét QR bằng camera (Android) và tạo QR (Windows) -->
+		<PackageReference Include="ZXing.Net.Maui.Controls" Version="0.10.4" />
+	</ItemGroup>
+
+	<!-- Giao diện điện thoại chỉ biên dịch cho Android, giao diện PC chỉ cho Windows -->
+	<PropertyGroup>
+		<IsPhone Condition="$(TargetFramework.Contains('-android'))">true</IsPhone>
+	</PropertyGroup>
+	<ItemGroup Condition="'$(IsPhone)' != 'true'">
+		<Compile Remove="AppShell.xaml.cs;MainPage.xaml.cs;Phone\**;ViewModels\HomeViewModel.cs;Services\SyncService.cs" />
+		<MauiXaml Remove="AppShell.xaml;MainPage.xaml;Phone\**" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(IsPhone)' == 'true'">
+		<Compile Remove="DesktopPage.xaml.cs;Desktop\**;ViewModels\DashboardViewModel.cs;Services\PcSyncService.cs" />
+		<MauiXaml Remove="DesktopPage.xaml;Desktop\**" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- Lõi đồng bộ dùng chung (thuần .NET): toàn bộ thuật toán + mạng nằm ở đây. -->
+		<ProjectReference Include="..\SyncMobile.Core\SyncMobile.Core.csproj" />
+	</ItemGroup>
+
+</Project>

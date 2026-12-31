@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:p="clr-namespace:SyncMobile.Phone"
+             x:Class="SyncMobile.Phone.ChooseFolderPage"
+             x:DataType="p:ChooseFolderViewModel"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="#f1f5f9">
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="44,*" ColumnSpacing="8" Padding="12,10">
+            <ImageButton Source="ic_back_dark.png" Padding="11" HeightRequest="44" WidthRequest="44" BackgroundColor="Transparent"
+                         Clicked="OnBack" SemanticProperties.Description="Quay lại" />
+            <Label Grid.Column="1" Text="{Binding Title}" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="17" />
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="20,6,20,20" Spacing="14">
+                <Label Text="{Binding Subtitle}" Style="{StaticResource PhoneText}" TextColor="#475569" Margin="0,0,0,4" />
+
+                <Border StrokeShape="RoundRectangle 16" StrokeThickness="1.5" Stroke="{Binding ExistingStroke}" BackgroundColor="{Binding ExistingFill}" Padding="16">
+                    <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding PickExistingCommand}" /></Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="46,*" ColumnSpacing="13">
+                        <Border WidthRequest="46" HeightRequest="46" StrokeThickness="0" StrokeShape="RoundRectangle 12" BackgroundColor="#fef3c7">
+                            <Image Source="ic_folder.png" WidthRequest="23" HeightRequest="23" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="Chọn folder có sẵn" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="15" />
+                            <Label Text="Ảnh, tài liệu… đang có trong điện thoại" Style="{StaticResource PhoneText}" FontSize="12.5" TextColor="#64748b" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <Border StrokeShape="RoundRectangle 16" StrokeThickness="1.5" Stroke="{Binding NewStroke}" BackgroundColor="{Binding NewFill}" Padding="16">
+                    <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding PickNewCommand}" /></Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="46,*" ColumnSpacing="13">
+                        <Border WidthRequest="46" HeightRequest="46" StrokeThickness="0" StrokeShape="RoundRectangle 12" BackgroundColor="#dbeafe">
+                            <Image Source="ic_folder_plus.png" WidthRequest="23" HeightRequest="23" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="Tạo folder mới" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="15" />
+                            <Label Text="{Binding NewFolderHint}" Style="{StaticResource PhoneText}" FontSize="12.5" TextColor="#64748b" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <VerticalStackLayout IsVisible="{Binding HasChosen}" Spacing="3" Margin="2,4,0,0">
+                    <Label Text="FOLDER ĐÃ CHỌN" Style="{StaticResource PhoneSection}" />
+                    <Label Text="{Binding Chosen}" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="15" />
+                </VerticalStackLayout>
+
+                <Label Text="{Binding Error}" IsVisible="{Binding HasError}" Style="{StaticResource PhoneText}" TextColor="#b91c1c" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <VerticalStackLayout Grid.Row="2" Padding="20,0,20,24" Spacing="14">
+            <Border StrokeShape="RoundRectangle 12" Stroke="#bfdbfe" BackgroundColor="#eff6ff" Padding="14,12">
+                <Grid ColumnDefinitions="18,*" ColumnSpacing="10">
+                    <Image Source="ic_info_blue.png" WidthRequest="18" HeightRequest="18" VerticalOptions="Start" />
+                    <Label Grid.Column="1" Text="{Binding Info}" Style="{StaticResource PhoneText}" FontSize="12.5" TextColor="#1e40af" />
+                </Grid>
+            </Border>
+            <Button Text="{Binding ConfirmText}" Style="{StaticResource PhonePrimary}" Command="{Binding ConfirmCommand}" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

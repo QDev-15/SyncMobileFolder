@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="SyncMobile.Core/SyncMobile.Core.csproj" />
+  <Project Path="SyncMobile.Core.Tests/SyncMobile.Core.Tests.csproj" />
+  <Project Path="SyncMobile.Cli/SyncMobile.Cli.csproj" />
+  <Project Path="SyncMobile/SyncMobile.csproj" />
+</Solution>
