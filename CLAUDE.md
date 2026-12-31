@@ -59,11 +59,13 @@ cả hai chốt cùng một base đã hội tụ.
   gỡ ghép đôi. Phía điện thoại trong lần thử này là `SyncMobile.Cli`, không phải điện thoại thật.
 - **Lõi mạng trên Note 10+ (Android 12)**: ghép + đồng bộ hai chiều qua TLS, bằng màn hình tạm cũ và folder riêng của app.
 
-### 🟡 Build được, CHƯA chạy trên điện thoại
-- Toàn bộ giao diện Android mới: trang chính, quét QR bằng camera, chọn/đổi folder.
-- `SafFileSystem` (tạo, đổi tên, di chuyển, thùng rác, giờ sửa file) và chạy nền khi tắt màn hình.
-- Trước khi thử: máy còn dữ liệu của bản tạm (`pcs.json` định dạng cũ, folder là đường dẫn thường chứ không phải URI SAF),
-  nên xóa dữ liệu app hoặc cài lại.
+- **App Android mới trên Note 10+**: quét QR bằng camera, chọn folder qua SAF, đồng bộ lần đầu với app Windows (mới thử 1 file, hash khớp).
+- **Bộ cài Windows**: `installer/build.ps1` tạo `artifacts/SyncMobile-Setup-1.0.exe` (khoảng 80 MB, kèm .NET). App trong gói đã mở được;
+  chưa thử chạy chính bộ cài.
+
+### 🟡 Đã viết, CHƯA thử kỹ
+- Trên điện thoại: sửa/xóa/đổi tên qua `SafFileSystem`, đổi folder (N10), chạy nền khi tắt màn hình, tự nối lại.
+- Khóa chiều dọc trên Android: sửa sau lần cài gần nhất, chưa có trên máy.
 - Hộp hỏi N4 trên PC: lõi có test, nhưng chưa bấm thử trên giao diện.
 
 ### ⬜ Còn lại
@@ -93,6 +95,9 @@ dotnet test  SyncMobile.Core.Tests/SyncMobile.Core.Tests.csproj -c Debug
 dotnet run --project SyncMobile.Cli -- serve "D:\path\B" --port 45500 --name PhoneSim
 dotnet run --project SyncMobile.Cli -- sync  "D:\path\A" --code "MÃ_SERVE_IN_RA" --name Phone --watch 60
 dotnet run --project SyncMobile.Cli -- scan  "D:\path\A"
+
+# Bộ cài Windows (cần Inno Setup 6, khoảng 5 phút):
+powershell -ExecutionPolicy Bypass -File installer/build.ps1
 
 # Build MAUI (kiểm tra dung lượng đĩa và $env:NUGET_PACKAGES trước):
 dotnet build SyncMobile/SyncMobile.csproj -f net11.0-android -p:EmbedAssembliesIntoApk=true   # cờ này cần khi cài bằng adb
