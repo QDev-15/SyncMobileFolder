@@ -46,6 +46,9 @@ public sealed class LocalEndpoint : ISyncEndpoint
 
     public PeerInfo Info { get; }
 
+    /// <summary>Số tệp đã xem trong lúc quét; null = không báo.</summary>
+    public Action<int>? OnScanning { get; set; }
+
     public PairState Open()
     {
         // Chỉ PC được tự tạo folder: folder điện thoại biến mất là lỗi, không phải folder trống.
@@ -54,7 +57,7 @@ public sealed class LocalEndpoint : ISyncEndpoint
         return new PairState(_store.FolderId, _store.LoadBase(), _store.LoadJournal());
     }
 
-    public FolderSnapshot Scan() => _last = SnapshotScanner.Scan(_fs, _last);
+    public FolderSnapshot Scan() => _last = SnapshotScanner.Scan(_fs, _last, OnScanning);
 
     public byte[] Read(string path) => Read(path, int.MaxValue);
 

@@ -3,6 +3,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:zxing="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.MAUI.Controls"
+             xmlns:c="clr-namespace:SyncMobile.Controls"
              x:Class="SyncMobile.Phone.ScanPage"
              NavigationPage.HasNavigationBar="False"
              BackgroundColor="#0f172a">
@@ -24,6 +25,21 @@
                     <Label x:Name="Hint" Text="Hướng camera vào mã QR trên màn hình máy tính" Style="{StaticResource PhoneText}" FontSize="13"
                            TextColor="#e2e8f0" HorizontalTextAlignment="Center" />
                 </Border>
+
+                <!-- Đã nhận mã -->
+                <Grid x:Name="Found" IsVisible="False" BackgroundColor="#E61e293b">
+                    <VerticalStackLayout VerticalOptions="Center" Spacing="22">
+                        <Grid WidthRequest="210" HeightRequest="210">
+                            <Path Stroke="#4ade80" StrokeThickness="5" StrokeLineCap="Round" Data="M2,40 V16 A14,14 0 0 1 16,2 H40 M170,2 H194 A14,14 0 0 1 208,16 V40 M208,170 V194 A14,14 0 0 1 194,208 H170 M40,208 H16 A14,14 0 0 1 2,194 V170" />
+                            <c:StatusBadge x:Name="FoundBadge" WidthRequest="92" HeightRequest="92" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Grid>
+                        <Label Text="Đã nhận mã" Style="{StaticResource PhoneText}" FontFamily="InterBold" FontSize="19" TextColor="White" HorizontalTextAlignment="Center" />
+                        <HorizontalStackLayout Spacing="9" HorizontalOptions="Center">
+                            <c:SpinnerView Color="#7dd3fc" WidthRequest="18" HeightRequest="18" VerticalOptions="Center" />
+                            <Label x:Name="FoundText" Style="{StaticResource PhoneText}" TextColor="#cbd5e1" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Grid>
             </Grid>
         </Border>
 
@@ -36,7 +52,7 @@
                                Text="Trên máy tính, mở SyncMobile và bấm “Thêm điện thoại”. Máy tính mới sẽ được hỏi chọn folder; máy đã từng kết nối thì tiếp tục luôn." />
                     </Grid>
                 </Border>
-                <Button Text="Dán mã đã sao chép" Style="{StaticResource PhoneOutline}" Clicked="OnPaste" />
+                <Button x:Name="Paste" Text="Dán mã đã sao chép" Style="{StaticResource PhoneOutline}" Clicked="OnPaste" />
             </VerticalStackLayout>
         </Border>
     </Grid>

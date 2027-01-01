@@ -19,10 +19,13 @@ public sealed class SyncExecutor
     private readonly ISyncEndpoint _local, _remote;
     private readonly FolderSnapshot _baseSnap, _l, _r;
     private readonly List<SkippedFile> _skipped = new();
+    private readonly Action<SyncProgress>? _onProgress;
 
     public SyncExecutor(ISyncEndpoint local, ISyncEndpoint remote,
-                        FolderSnapshot baseSnap, FolderSnapshot localSnap, FolderSnapshot remoteSnap)
+                        FolderSnapshot baseSnap, FolderSnapshot localSnap, FolderSnapshot remoteSnap,
+                        Action<SyncProgress>? onProgress = null)
     {
+        _onProgress = onProgress;
         _local = local;
         _remote = remote;
         _baseSnap = baseSnap;
@@ -35,8 +38,11 @@ public sealed class SyncExecutor
         foreach (var p in _l.Unreadable.Union(_r.Unreadable)) _skipped.Add(new(p, "đang được phần mềm khác dùng"));
 
         var owner = plan.Conflicts.ToDictionary(c => c.ConflictPath, c => c.Path, StringComparer.Ordinal);
-        foreach (var file in plan.Ops.GroupBy(o => owner.GetValueOrDefault(o.Path, o.Path)).OrderBy(g => g.Any(IsDelete)))
+        var files = plan.Ops.GroupBy(o => owner.GetValueOrDefault(o.Path, o.Path)).OrderBy(g => g.Any(IsDelete)).ToList();
+        for (int i = 0; i < files.Count; i++)
         {
+            var file = files[i];
+            _onProgress?.Invoke(Progress(i, files.Count, file));
             try
             {
                 foreach (var op in file) ApplyOne(op);
@@ -47,6 +53,15 @@ public sealed class SyncExecutor
             }
         }
         return (NewBase(), _skipped);
+    }
+
+    /// <summary>Báo TRƯỚC khi làm tệp, để người dùng thấy đúng tệp đang chạy.</summary>
+    private SyncProgress Progress(int done, int total, IGrouping<string, SyncOp> file)
+    {
+        var op = file.FirstOrDefault(o => o.Kind is SyncOpKind.CopyLocalToRemote or SyncOpKind.CopyRemoteToLocal);
+        var main = op ?? file.First();
+        bool toRemote = main.Kind is SyncOpKind.CopyLocalToRemote or SyncOpKind.DeleteRemote or SyncOpKind.RenameRemote;
+        return new SyncProgress(SyncPhase.Syncing, done, total, file.Key, toRemote, op is not null, ((toRemote ? _l : _r).Get(main.Path)?.Size) ?? 0);
     }
 
     private static bool IsDelete(SyncOp op) => op.Kind is SyncOpKind.DeleteLocal or SyncOpKind.DeleteRemote;

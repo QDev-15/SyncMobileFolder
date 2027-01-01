@@ -3,6 +3,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:SyncMobile.ViewModels"
+             xmlns:c="clr-namespace:SyncMobile.Controls"
              x:Class="SyncMobile.MainPage"
              x:DataType="vm:HomeViewModel"
              NavigationPage.HasNavigationBar="False"
@@ -31,24 +32,51 @@
 
                 <!-- Đã ghép -->
                 <VerticalStackLayout IsVisible="{Binding HasPc}" Padding="20,4,20,20" Spacing="18">
-                    <VerticalStackLayout Spacing="9">
-                        <Label Text="MÁY TÍNH" Style="{StaticResource PhoneSection}" />
-                        <Border Style="{StaticResource PhoneCard}" Padding="16">
+                    <!-- Trạng thái: hai máy, đường nối, đang làm gì, còn bao nhiêu -->
+                        <Border Style="{StaticResource PhoneCard}" StrokeShape="RoundRectangle 18" Padding="16,20,16,16">
                             <VerticalStackLayout Spacing="14">
-                                <Grid ColumnDefinitions="46,*" ColumnSpacing="13">
-                                    <Border WidthRequest="46" HeightRequest="46" StrokeThickness="0" StrokeShape="RoundRectangle 12" BackgroundColor="#eff6ff">
-                                        <Image Source="ic_computer_blue.png" WidthRequest="23" HeightRequest="23" />
-                                    </Border>
-                                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
-                                        <Label Text="{Binding PcName}" Style="{StaticResource PhoneText}" FontFamily="InterBold" FontSize="16" LineBreakMode="TailTruncation" />
-                                        <HorizontalStackLayout Spacing="6">
-                                            <Ellipse WidthRequest="8" HeightRequest="8" Fill="{Binding PcColor}" VerticalOptions="Center" />
-                                            <Label Text="{Binding PcStatus}" Style="{StaticResource PhoneText}" FontSize="12.5" TextColor="{Binding PcColor}" />
-                                        </HorizontalStackLayout>
+                                <Grid ColumnDefinitions="88,*,52,*,88" ColumnSpacing="4">
+                                    <VerticalStackLayout Spacing="7" VerticalOptions="Start">
+                                        <Grid WidthRequest="68" HeightRequest="68" Margin="0,-9">
+                                            <Border WidthRequest="50" HeightRequest="50" StrokeThickness="0" StrokeShape="RoundRectangle 14" BackgroundColor="{Binding PhoneTile}">
+                                                <Image Source="{Binding PhoneIcon}" WidthRequest="25" HeightRequest="25" />
+                                            </Border>
+                                        </Grid>
+                                        <Label Text="Máy này" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="12" TextColor="#334155"
+                                               HorizontalTextAlignment="Center" LineBreakMode="TailTruncation" MaxLines="1" />
+                                    </VerticalStackLayout>
+                                    <c:LinkTrack Grid.Column="1" Look="{Binding Visual}" Reverse="{Binding Receiving}" HeightRequest="8" VerticalOptions="Start" Margin="0,21,0,0" />
+                                    <c:StatusBadge Grid.Column="2" Look="{Binding Visual}" Glyph="{Binding Glyph}" WidthRequest="52" HeightRequest="52" VerticalOptions="Start" Margin="0,-1,0,0" />
+                                    <c:LinkTrack Grid.Column="3" Look="{Binding Visual}" Reverse="{Binding Receiving}" HeightRequest="8" VerticalOptions="Start" Margin="0,21,0,0" />
+                                    <VerticalStackLayout Grid.Column="4" Spacing="7" VerticalOptions="Start">
+                                        <Grid WidthRequest="68" HeightRequest="68" Margin="0,-9">
+                                            <c:PulseView Active="{Binding IsSearching}" />
+                                            <Border WidthRequest="50" HeightRequest="50" StrokeThickness="0" StrokeShape="RoundRectangle 14" BackgroundColor="{Binding PcTile}">
+                                                <Image Source="{Binding PcIcon}" WidthRequest="25" HeightRequest="25" />
+                                            </Border>
+                                        </Grid>
+                                        <Label Text="{Binding PcName}" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="12" TextColor="#334155"
+                                               HorizontalTextAlignment="Center" LineBreakMode="TailTruncation" MaxLines="1" />
                                     </VerticalStackLayout>
                                 </Grid>
-                                <BoxView HeightRequest="1" Color="#f1f5f9" />
-                                <Label Style="{StaticResource PhoneText}">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="{Binding StatusTitle}" Style="{StaticResource PhoneText}" FontFamily="InterBold" FontSize="18" TextColor="{Binding StatusColor}" HorizontalTextAlignment="Center" />
+                                    <Label Text="{Binding StatusSub}" Style="{StaticResource PhoneText}" FontSize="13" TextColor="#475569" HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout IsVisible="{Binding HasBar}" Spacing="9">
+                                    <c:SyncBar Mode="{Binding BarMode}" Value="{Binding BarValue}" HeightRequest="8" />
+                                    <Grid IsVisible="{Binding IsSyncing}" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="7">
+                                        <Label Text="{Binding CountText}" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="13" TextColor="#334155" />
+                                        <Label Grid.Column="1" Text="{Binding PercentText}" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="13" TextColor="#1d4ed8" />
+                                        <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="14,*" ColumnSpacing="7">
+                                            <Image Source="{Binding FileIcon}" WidthRequest="14" HeightRequest="14" />
+                                            <Label Grid.Column="1" Text="{Binding FileText}" Style="{StaticResource PhoneText}" FontSize="12.5" TextColor="#475569" LineBreakMode="MiddleTruncation" />
+                                        </Grid>
+                                    </Grid>
+                                    <Label Text="{Binding CutText}" IsVisible="{Binding WasCut}" Style="{StaticResource PhoneText}" FontSize="12.5" TextColor="#475569" />
+                                </VerticalStackLayout>
+                                <BoxView HeightRequest="1" Color="#f1f5f9" IsVisible="{Binding HasStats}" />
+                                <Label Style="{StaticResource PhoneText}" IsVisible="{Binding HasStats}">
                                     <Label.FormattedText>
                                         <FormattedString>
                                             <Span Text="{Binding Sync.Sent, StringFormat='↑ {0}'}" FontFamily="InterBold" FontSize="12.5" TextColor="#0f172a" />
@@ -62,7 +90,6 @@
                                 </Label>
                             </VerticalStackLayout>
                         </Border>
-                    </VerticalStackLayout>
 
                     <VerticalStackLayout Spacing="9">
                         <Label Text="FOLDER ĐANG ĐỒNG BỘ" Style="{StaticResource PhoneSection}" />
@@ -79,29 +106,45 @@
                         </Border>
                     </VerticalStackLayout>
 
-                    <Border IsVisible="{Binding HasNotice}" StrokeShape="RoundRectangle 12" Stroke="#fde68a" BackgroundColor="#fffbeb" Padding="14,12">
-                        <Label Text="{Binding Notice}" Style="{StaticResource PhoneText}" FontSize="13" TextColor="#92400e" LineHeight="1.25" />
+                    <Border IsVisible="{Binding HasNotice}" StrokeShape="RoundRectangle 12" Stroke="{Binding NoticeLine}" BackgroundColor="{Binding NoticeFill}" Padding="14,12">
+                        <Label Text="{Binding Notice}" Style="{StaticResource PhoneText}" FontSize="13" TextColor="{Binding NoticeText}" LineHeight="1.25" />
                     </Border>
 
-                    <Button Text="{Binding ConnectText}" Command="{Binding ToggleConnectionCommand}">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding IsOn}" Value="False"><Setter Property="Style" Value="{StaticResource PhonePrimary}" /></DataTrigger>
-                            <DataTrigger TargetType="Button" Binding="{Binding IsOn}" Value="True"><Setter Property="Style" Value="{StaticResource PhoneOutline}" /></DataTrigger>
-                        </Button.Triggers>
-                    </Button>
+                    <VerticalStackLayout Spacing="12">
+                        <Button Text="{Binding PrimaryText}" IsVisible="{Binding HasPrimary}" Style="{StaticResource PhonePrimary}" Command="{Binding PrimaryCommand}" />
+                        <Button Text="{Binding SecondaryText}" IsVisible="{Binding HasSecondary}" Style="{StaticResource PhoneOutline}" Command="{Binding SecondaryCommand}" />
+                        <Border IsVisible="{Binding IsStopping}" HeightRequest="52" StrokeThickness="0" StrokeShape="RoundRectangle 14" BackgroundColor="#e2e8f0">
+                            <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                                <c:SpinnerView Color="#475569" WidthRequest="18" HeightRequest="18" VerticalOptions="Center" />
+                                <Label Text="Đang ngắt…" Style="{StaticResource PhoneText}" FontFamily="InterBold" FontSize="15" TextColor="#475569" />
+                            </HorizontalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </Grid>
         </ScrollView>
 
         <!-- Hoạt động -->
-        <Grid Grid.Row="1" IsVisible="{Binding OnActivity}" RowDefinitions="Auto,*" Padding="20,4,20,0" RowSpacing="9">
-            <Label Text="HOẠT ĐỘNG TỪ LÚC MỞ APP" Style="{StaticResource PhoneSection}" />
-            <Label Grid.Row="1" Text="Chưa có tệp nào được đồng bộ." IsVisible="{Binding NoActivities}" Style="{StaticResource PhoneText}"
+        <Grid Grid.Row="1" IsVisible="{Binding OnActivity}" RowDefinitions="Auto,Auto,*" Padding="20,4,20,0" RowSpacing="9">
+            <Border IsVisible="{Binding IsSyncing}" Style="{StaticResource PhoneCard}" Stroke="#bfdbfe" Padding="16" Margin="0,0,0,7">
+                <VerticalStackLayout Spacing="11">
+                    <Grid ColumnDefinitions="20,*,Auto" ColumnSpacing="10">
+                        <c:SpinnerView WidthRequest="20" HeightRequest="20" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="{Binding SyncingText}" Style="{StaticResource PhoneText}" FontFamily="InterBold" FontSize="15" TextColor="#1d4ed8" />
+                        <Label Grid.Column="2" Text="{Binding PercentText}" Style="{StaticResource PhoneText}" FontFamily="InterBold" FontSize="15" TextColor="#1d4ed8" />
+                    </Grid>
+                    <c:SyncBar Mode="{Binding BarMode}" Value="{Binding BarValue}" HeightRequest="8" />
+                    <Label Text="{Binding FileText}" Style="{StaticResource PhoneText}" FontSize="12.5" TextColor="#475569" LineBreakMode="MiddleTruncation" />
+                </VerticalStackLayout>
+            </Border>
+            <Label Grid.Row="1" Text="HOẠT ĐỘNG TỪ LÚC MỞ APP" Style="{StaticResource PhoneSection}" />
+            <Label Grid.Row="2" Text="Chưa có tệp nào được đồng bộ." IsVisible="{Binding NoActivities}" Style="{StaticResource PhoneText}"
                    TextColor="#64748b" VerticalOptions="Start" />
-            <CollectionView Grid.Row="1" ItemsSource="{Binding Sync.Activities}">
+            <CollectionView Grid.Row="2" ItemsSource="{Binding Sync.Activities}">
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:ActivityItem">
                         <Grid ColumnDefinitions="18,*" ColumnSpacing="10" Padding="0,9">
+                            <Grid.Behaviors><c:EnterBehavior /></Grid.Behaviors>
                             <Image Source="{Binding Icon}" WidthRequest="16" HeightRequest="16" VerticalOptions="Start" Margin="0,2,0,0" />
                             <Label Grid.Column="1" Style="{StaticResource PhoneText}">
                                 <Label.FormattedText>
@@ -145,7 +188,10 @@
             </VerticalStackLayout>
             <VerticalStackLayout Grid.Row="1" Grid.Column="1" VerticalOptions="Center" Spacing="3">
                 <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Command="{Binding ShowTabCommand}" CommandParameter="activity" /></VerticalStackLayout.GestureRecognizers>
-                <Image Source="{Binding ActivityIcon}" WidthRequest="23" HeightRequest="23" />
+                <Grid HorizontalOptions="Center">
+                    <Image Source="{Binding ActivityIcon}" WidthRequest="23" HeightRequest="23" />
+                    <Ellipse IsVisible="{Binding IsSyncing}" WidthRequest="9" HeightRequest="9" Fill="#2563eb" HorizontalOptions="End" VerticalOptions="Start" TranslationX="5" TranslationY="-2" />
+                </Grid>
                 <Label Text="Hoạt động" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="11" TextColor="{Binding ActivityColor}" HorizontalOptions="Center" />
             </VerticalStackLayout>
             <VerticalStackLayout Grid.Row="1" Grid.Column="2" VerticalOptions="Center" Spacing="3">

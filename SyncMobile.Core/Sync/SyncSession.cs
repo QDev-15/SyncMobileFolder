@@ -27,10 +27,14 @@ public sealed class SyncSession
     private HashSet<string> _held = new(StringComparer.Ordinal);
 
     private readonly string _folderId;
+    private readonly Action<SyncProgress>? _onProgress;
+    private HashSet<string> _stuck = new(StringComparer.Ordinal);
 
     /// <param name="folderId">Mã của folder người dùng đang chọn trên điện thoại (xem PairStore.FolderId).</param>
-    public SyncSession(ISyncEndpoint a, ISyncEndpoint b, string folderId)
+    /// <param name="onProgress">Chỉ được gọi khi có việc để làm; lượt lặp không có gì mới thì im lặng.</param>
+    public SyncSession(ISyncEndpoint a, ISyncEndpoint b, string folderId, Action<SyncProgress>? onProgress = null)
     {
+        _onProgress = onProgress;
         _folderId = folderId;
         (_phone, _pc) = (a.Info.Kind, b.Info.Kind) switch
         {
@@ -48,7 +52,7 @@ public sealed class SyncSession
         var pcSnap = _pc.Scan();
 
         if (pcState.FolderId == _folderId && phoneState.FolderId != _folderId && pcState.Base.Count > 0)
-            throw new SyncRefusedException("Folder trên điện thoại đã bị thay bằng folder khác. Hãy chọn lại folder.");
+            throw new SyncRefusedException("Folder trên điện thoại đã bị thay bằng folder khác. Hãy chọn lại folder.", phoneFolderReplaced: true);
         if (pcState.FolderId is null && pcSnap.Count + pcSnap.Unreadable.Count > 0)
             throw new SyncRefusedException("Folder trên PC đã có file riêng. Hãy chọn một folder trống.");
 
@@ -101,14 +105,19 @@ public sealed class SyncSession
         unsent.UnionWith(plan.Conflicts.Select(c => c.ConflictPath));
         if (!plan.IsEmpty) _pc.SetPending(unsent);
 
-        var (newBase, skipped) = new SyncExecutor(_phone, _pc, _base!, phoneSnap, pcSnap).Apply(plan);
+        // Tệp không chép được (tên cấm, quá lớn…) được thử lại ở mọi lượt: đừng báo "đang gửi" mãi vì nó.
+        var owner = plan.Conflicts.ToDictionary(c => c.ConflictPath, c => c.Path, StringComparer.Ordinal);
+        bool quiet = live && plan.Ops.All(o => _stuck.Contains(owner.GetValueOrDefault(o.Path, o.Path)));
+        var (newBase, skipped) = new SyncExecutor(_phone, _pc, _base!, phoneSnap, pcSnap, quiet ? null : _onProgress).Apply(plan);
         _pc.Commit(newBase);
         _base = newBase;
+        _stuck = skipped.Select(s => s.Path).ToHashSet(StringComparer.Ordinal);
 
         var notDone = skipped.Select(s => s.Path).ToHashSet(StringComparer.Ordinal);
         foreach (var c in plan.Conflicts.Where(c => notDone.Contains(c.Path))) notDone.Add(c.ConflictPath);
         _held = plan.Held.Concat(pending.Keys.Where(notDone.Contains)).ToHashSet(StringComparer.Ordinal);
         _pc.SetPending(unsent.Where(p => _held.Contains(p) || notDone.Contains(p)).ToArray());
+        if (!quiet) _onProgress?.Invoke(new SyncProgress(SyncPhase.Done, newBase.Count, newBase.Count));
 
         return new SyncResult { NewBase = newBase, Plan = plan, Skipped = skipped };
     }

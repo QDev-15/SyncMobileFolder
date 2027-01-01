@@ -41,7 +41,11 @@ public sealed class PcHost : IDisposable
     /// <summary>Đã ngắt, và những thay đổi chưa kịp gửi đã được ghi sổ (hỏi người dùng qua StoreFor).</summary>
     public event Action<PairedPhone>? Disconnected;
 
+    /// <summary>Đứt giữa chừng (mất Wi-Fi, app điện thoại bị đóng), không phải người dùng bấm ngắt. Luôn đến ngay trước Disconnected.</summary>
+    public event Action<PairedPhone>? Lost;
+
     public event Action<PairedPhone, FileActivity>? Activity;
+    public event Action<PairedPhone, SyncProgress>? Progress;
 
     public void Start()
     {
@@ -131,16 +135,22 @@ public sealed class PcHost : IDisposable
             old.Done.Task.Wait();
         }
 
+        bool clean = false;
         try
         {
             if (_phones.Get(peerId) is null) return; // vừa bị gỡ ghép
             Connected?.Invoke(phone);
-            new SyncServer(new PhysicalFileSystem(phone.Folder), _me, _ => StoreFor(phone), a => Activity?.Invoke(phone, a)).Serve(ssl, peerId, first);
+            clean = new SyncServer(new PhysicalFileSystem(phone.Folder), _me, _ => StoreFor(phone),
+                a => Activity?.Invoke(phone, a), p => Progress?.Invoke(phone, p)).Serve(ssl, peerId, first);
         }
         finally
         {
             // Báo "đã ngắt" TRƯỚC khi nhường chỗ, để không đến sau "đã nối" của phiên kế tiếp.
-            try { Disconnected?.Invoke(phone); }
+            try
+            {
+                if (!clean) Lost?.Invoke(phone);
+                Disconnected?.Invoke(phone);
+            }
             finally
             {
                 lock (_active) _active.Remove(peerId);

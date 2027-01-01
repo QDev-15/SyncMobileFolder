@@ -55,6 +55,8 @@ public static class Op
     public const byte SetPending = 12;
     public const byte SessionOpen = 13;
     public const byte Pair = 14;
+    /// <summary>Điện thoại báo tiến độ để PC hiện cùng con số. PC bản cũ không hiểu: bỏ qua, không phải lỗi.</summary>
+    public const byte Progress = 15;
     /// <summary>Máy này chưa ghép với PC.</summary>
     public const byte NotPaired = 0xFD;
     /// <summary>Lỗi của riêng một tệp: bên gọi bỏ qua tệp đó và làm tiếp.</summary>

@@ -8,10 +8,17 @@ namespace SyncMobile.Services;
 /// <summary>Phía PC: chờ điện thoại nối tới suốt thời gian app mở.</summary>
 public sealed class PcSyncService(DeviceIdentity identity) : IDisposable
 {
+#if DEBUG
+    // Chạy thử cạnh bản đã cài: đặt SYNCMOBILE_PORT và SYNCMOBILE_DATA để không tranh cổng, không đụng danh sách ghép đôi thật.
+    private static readonly string DataFolder = Environment.GetEnvironmentVariable("SYNCMOBILE_DATA") ?? FileSystem.AppDataDirectory;
+    private static readonly int DefaultPort = int.TryParse(Environment.GetEnvironmentVariable("SYNCMOBILE_PORT"), out var port) ? port : 45500;
+#else
+    private static readonly string DataFolder = FileSystem.AppDataDirectory;
     private const int DefaultPort = 45500;
+#endif
     public static readonly TimeSpan PairingValidFor = TimeSpan.FromMinutes(10);
 
-    public PairRegistry<PairedPhone> Phones { get; } = new(Path.Combine(FileSystem.AppDataDirectory, "phones.json"), p => p.Id);
+    public PairRegistry<PairedPhone> Phones { get; } = new(Path.Combine(DataFolder, "phones.json"), p => p.Id);
     public PcHost? Host { get; private set; }
     public string PcName => identity.DeviceName;
 

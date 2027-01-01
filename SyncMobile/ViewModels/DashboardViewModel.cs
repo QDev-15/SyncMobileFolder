@@ -2,22 +2,89 @@ using System.Collections.ObjectModel;
 using System.Net.Sockets;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SyncMobile.Controls;
 using SyncMobile.Core.Protocol;
+using SyncMobile.Core.Sync;
 using SyncMobile.Services;
 
 namespace SyncMobile.ViewModels;
 
+/// <summary>Lost: đứt giữa chừng, đang chờ điện thoại tự nối lại. Off: chưa nối, hoặc người dùng đã bấm ngắt.</summary>
+public enum PhoneState { Off, Checking, Syncing, Online, Lost }
+
 /// <summary>Một điện thoại đã ghép trong cửa sổ quản lý (PC).</summary>
-public partial class DeviceItem(PairedPhone phone) : ObservableObject
+public partial class DeviceItem : ObservableObject
 {
-    public PairedPhone Phone { get; private set; } = phone;
+    public DeviceItem(PairedPhone phone)
+    {
+        Phone = phone;
+        Feed = new ProgressFeed(ShowProgress);
+    }
+
+    public PairedPhone Phone { get; private set; }
+    public ProgressFeed Feed { get; }
     public string Name => Phone.Name;
     public string Folder => Phone.Folder;
     public ObservableCollection<ActivityItem> Activities { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StateText), nameof(StateColor), nameof(DotColor), nameof(PillColor), nameof(Icon), nameof(NameColor))]
-    public partial bool IsOnline { get; set; }
+    [NotifyPropertyChangedFor(nameof(StateText), nameof(StateColor), nameof(DotColor), nameof(PillColor), nameof(Icon), nameof(TileColor), nameof(NameColor),
+        nameof(Visual), nameof(Glyph), nameof(IsWorking), nameof(IsQuiet), nameof(IsSyncing), nameof(LineColor), nameof(StatusTitle), nameof(StatusSub),
+        nameof(HasBar), nameof(BarMode))]
+    public partial PhoneState State { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StateText), nameof(Glyph), nameof(StatusTitle), nameof(StatusSub), nameof(HasBar), nameof(BarValue), nameof(PercentText),
+        nameof(FileText), nameof(RowText))]
+    public partial SyncProgress? Progress { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusSub))]
+    public partial DateTime? SyncedAt { get; set; }
+
+    public bool IsOnline => State is PhoneState.Checking or PhoneState.Syncing or PhoneState.Online;
+
+    public void Connected()
+    {
+        Progress = null;
+        State = PhoneState.Checking;
+    }
+
+    public void Disconnected(bool lost)
+    {
+        Feed.Clear();
+        if (Progress?.Phase != SyncPhase.Syncing) Progress = null;
+        State = lost ? PhoneState.Lost : PhoneState.Off;
+    }
+
+    private void ShowProgress(SyncProgress p)
+    {
+        if (!IsOnline) return;
+        Progress = p;
+        if (p.Phase == SyncPhase.Done) SyncedAt = DateTime.Now;
+        State = p.Phase switch
+        {
+            SyncPhase.Scanning => PhoneState.Checking,
+            SyncPhase.Syncing => PhoneState.Syncing,
+            _ => PhoneState.Online,
+        };
+    }
+
+    private const int MaxActivities = 12;
+    private readonly List<ActivityItem> _incoming = [];
+
+    /// <summary>Gom các dòng đến dồn dập, mỗi 0,4 giây đưa lên một lần: chép hàng nghìn tệp vẫn đọc được.</summary>
+    public async void Add(ActivityItem item)
+    {
+        _incoming.Add(item);
+        if (_incoming.Count > MaxActivities) _incoming.RemoveAt(0);
+        if (_incoming.Count > 1) return;
+        await Task.Delay(400);
+        foreach (var x in _incoming) Activities.Insert(0, x);
+        _incoming.Clear();
+        while (Activities.Count > MaxActivities) Activities.RemoveAt(MaxActivities);
+        HasActivities = true;
+    }
 
     [ObservableProperty] public partial bool IsSelected { get; set; }
     [ObservableProperty] public partial string Summary { get; set; } = "";
@@ -32,10 +99,65 @@ public partial class DeviceItem(PairedPhone phone) : ObservableObject
     public string QuestionText => $"PC đang thay đổi {Unanswered.Count} file thì mất kết nối. Đồng bộ các thay đổi này sang điện thoại?";
     public string QuestionFiles => string.Join("\n", Unanswered.Take(6)) + (Unanswered.Count > 6 ? $"\n… và {Unanswered.Count - 6} file khác" : "");
 
-    public string StateText => IsOnline ? "Đang kết nối" : "Chưa kết nối";
-    public Color StateColor => Color.FromArgb(IsOnline ? "#15803d" : "#64748b");
-    public Color DotColor => Color.FromArgb(IsOnline ? "#16a34a" : "#94a3b8");
-    public Color PillColor => Color.FromArgb(IsOnline ? "#dcfce7" : "#e2e8f0");
+    public LinkVisual Visual => State switch
+    {
+        PhoneState.Checking or PhoneState.Syncing => LinkVisual.Busy,
+        PhoneState.Online => LinkVisual.Done,
+        PhoneState.Lost => LinkVisual.Waiting,
+        _ => LinkVisual.Off,
+    };
+
+    public string Glyph => State switch
+    {
+        PhoneState.Checking => Glyphs.Find,
+        PhoneState.Syncing => Progress?.ToPc == false ? Glyphs.Up : Glyphs.Down,
+        PhoneState.Online => Glyphs.Check,
+        PhoneState.Lost => Glyphs.Retry,
+        _ => Glyphs.Pause,
+    };
+
+    public string StateText => State switch
+    {
+        PhoneState.Checking => "Đang kiểm tra…",
+        PhoneState.Syncing when Progress is { } p => $"{SyncText.Verb(p, onPhone: false)} {SyncText.Count(p.Done)}/{SyncText.Count(p.Total)}",
+        PhoneState.Online => "Đã đồng bộ",
+        PhoneState.Lost => "Mất kết nối",
+        _ => "Chưa kết nối",
+    };
+
+    public string StatusTitle => State switch
+    {
+        PhoneState.Checking => "Đang kiểm tra tệp…",
+        PhoneState.Syncing when Progress is { } p => SyncText.Title(p, onPhone: false),
+        PhoneState.Online => "Đã đồng bộ xong",
+        PhoneState.Lost => "Mất kết nối với điện thoại",
+        _ => "Chưa kết nối",
+    };
+
+    public string StatusSub => State switch
+    {
+        PhoneState.Checking => "Điện thoại vừa kết nối, đang so sánh hai bên",
+        PhoneState.Syncing when Progress is { } p => $"{SyncText.Count(p.Done)}/{SyncText.Count(p.Total)} tệp",
+        PhoneState.Online => $"Cập nhật lúc {SyncedAt:HH:mm}. Thay đổi ở hai bên sẽ tự đồng bộ.",
+        PhoneState.Lost => (Progress is { } p ? $"Đã xong {SyncText.Count(p.Done)}/{SyncText.Count(p.Total)} tệp. " : "") + "Đang chờ điện thoại nối lại. Thay đổi trên máy tính vẫn được ghi nhớ.",
+        _ => "Đang chờ điện thoại mở SyncMobile và kết nối",
+    };
+
+    public bool IsWorking => Visual == LinkVisual.Busy;
+    public bool IsQuiet => !IsWorking;
+    public bool IsSyncing => State == PhoneState.Syncing;
+    public bool HasBar => IsWorking || State == PhoneState.Lost && Progress is not null;
+    public BarMode BarMode => State switch { PhoneState.Syncing => BarMode.Running, PhoneState.Lost => BarMode.Paused, _ => BarMode.Unknown };
+    public double BarValue => Progress is { Phase: SyncPhase.Syncing } p ? SyncText.Fraction(p) : 0;
+    public string PercentText => Progress is { } p ? SyncText.Percent(p) : "";
+    public string FileText => Progress?.Path ?? "";
+    public string RowText => Progress is { } p ? SyncText.Verb(p, onPhone: false) + " " : "";
+
+    public Color StateColor => StatusColors.Text(Visual);
+    public Color DotColor => Color.FromArgb(State switch { PhoneState.Online => "#16a34a", PhoneState.Lost => "#d97706", _ => "#94a3b8" });
+    public Color PillColor => StatusColors.Tint(Visual);
+    public Color LineColor => StatusColors.Line(Visual);
+    public Color TileColor => Color.FromArgb(IsOnline ? "#dbeafe" : "#e2e8f0");
     public string Icon => IsOnline ? "ic_phone_blue.png" : "ic_phone_gray.png";
     public Color NameColor => Color.FromArgb(IsOnline ? "#0f172a" : "#475569");
 
@@ -91,8 +213,10 @@ public partial class DashboardViewModel : ObservableObject
             await _service.StartAsync(host =>
             {
                 host.Paired += p => OnUi(() => OnPaired(p));
-                host.Connected += p => OnUi(() => SetOnline(p, true));
-                host.Disconnected += p => OnUi(() => SetOnline(p, false));
+                host.Connected += p => OnUi(() => Change(p, d => d.Connected()));
+                host.Lost += p => OnUi(() => Change(p, d => d.Disconnected(lost: true)));
+                host.Disconnected += p => OnUi(() => Change(p, d => { if (d.State != PhoneState.Lost) d.Disconnected(lost: false); }));
+                host.Progress += (p, x) => OnUi(() => Find(p)?.Feed.Post(x));
                 host.Activity += (p, a) => OnUi(() => AddActivity(p, a));
             });
         }
@@ -118,14 +242,14 @@ public partial class DashboardViewModel : ObservableObject
         if (item is null) Devices.Add(item = new DeviceItem(phone));
         else item.Rename(phone);
         Select(item);
-        Pairing.Close();
-        _ = ShowNotice($"Đã ghép với {phone.Name}");
+        if (Pairing.IsOpen) Pairing.ShowPaired(phone.Name);
+        else _ = ShowNotice($"Đã ghép với {phone.Name}");
     }
 
-    private void SetOnline(PairedPhone phone, bool online)
+    private void Change(PairedPhone phone, Action<DeviceItem> change)
     {
         if (Find(phone) is not { } d) return;
-        d.IsOnline = online;
+        change(d);
         Update(d);
     }
 
@@ -133,15 +257,13 @@ public partial class DashboardViewModel : ObservableObject
     {
         if (Find(phone) is not { } d) return;
         var time = DateTime.Now.ToString("  ·  HH:mm");
-        d.Activities.Insert(0, a.Kind switch
+        d.Add(a.Kind switch
         {
             ActivityKind.Received => new("ic_down.png", "Đã nhận ", a.Path, " từ điện thoại", time),
             ActivityKind.Sent => new("ic_up.png", "Đã gửi ", a.Path, " sang điện thoại", time),
             ActivityKind.Deleted => new("ic_warn.png", "Đã xoá theo điện thoại (vào thùng rác) ", a.Path, "", time),
             _ => new("ic_warn.png", "Hai bên cùng sửa, giữ cả hai bản ", a.Path, "", time),
         });
-        while (d.Activities.Count > 12) d.Activities.RemoveAt(12);
-        d.HasActivities = true;
     }
 
     private void Update(DeviceItem d)
@@ -152,7 +274,7 @@ public partial class DashboardViewModel : ObservableObject
         var unanswered = store.LoadJournal() is { SessionOpen: var open, Pending: var pending }
             ? pending.Where(p => p.Value is null).Select(p => p.Key).Order(StringComparer.CurrentCulture).ToArray() : [];
         if (!unanswered.SequenceEqual(d.Unanswered)) d.Unanswered = unanswered;
-        d.Summary = snap.Count == 0 ? "Chưa có tệp nào" : $"{snap.Count:N0} tệp · {FormatSize(snap.Files.Sum(f => f.Size))}";
+        d.Summary = snap.Count == 0 ? "Chưa có tệp nào" : $"{SyncText.Count(snap.Count)} tệp · {FormatSize(snap.Files.Sum(f => f.Size))}";
     }
 
     [RelayCommand]
@@ -205,8 +327,8 @@ public partial class DashboardViewModel : ObservableObject
 
     private static string FormatSize(long bytes) => bytes switch
     {
-        < 1 << 20 => $"{bytes / 1024.0:0} KB",
-        < 1L << 30 => $"{bytes / 1048576.0:0.#} MB",
-        _ => $"{bytes / 1073741824.0:0.#} GB",
+        < 1 << 20 => (bytes / 1024.0).ToString("0", SyncText.Vietnamese) + " KB",
+        < 1L << 30 => (bytes / 1048576.0).ToString("0.#", SyncText.Vietnamese) + " MB",
+        _ => (bytes / 1073741824.0).ToString("0.#", SyncText.Vietnamese) + " GB",
     };
 }

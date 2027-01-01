@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using SyncMobile.Core.Abstractions;
@@ -13,7 +14,16 @@ namespace SyncMobile.Core.Protocol;
 public sealed class SyncClient : ISyncEndpoint
 {
     private readonly Stream _stream;
+    private const long BigFile = 1 << 20;
+    private static readonly TimeSpan ReportEvery = TimeSpan.FromMilliseconds(200);
+
     private PeerInfo? _info;
+    private bool _reportOff;
+    private long _reportedAt;
+    private SyncPhase? _reported;
+
+    private readonly Lock _wire = new(); // giữ trong suốt một cặp hỏi - đáp
+    private bool _ended;
 
     public SyncClient(Stream stream) { _stream = stream; }
 
@@ -21,8 +31,7 @@ public sealed class SyncClient : ISyncEndpoint
 
     private byte[] Call(byte op, byte[]? payload = null)
     {
-        Frame.Write(_stream, op, payload ?? []);
-        var (rop, data) = Frame.Read(_stream);
+        var (rop, data) = Exchange(op, payload ?? []);
         return rop switch
         {
             Op.Ok => data,
@@ -30,6 +39,37 @@ public sealed class SyncClient : ISyncEndpoint
             Op.FileErr => throw new SyncFileException(Encoding.UTF8.GetString(data)),
             _ => throw new IOException("Lỗi từ thiết bị kia: " + Encoding.UTF8.GetString(data)),
         };
+    }
+
+    private (byte Op, byte[] Data) Exchange(byte op, byte[] payload)
+    {
+        lock (_wire)
+        {
+            if (_ended) throw new OperationCanceledException("Phiên đã được dừng.");
+            _ended = op == Op.Bye;
+            Frame.Write(_stream, op, payload);
+            return Frame.Read(_stream);
+        }
+    }
+
+    /// <summary>
+    /// Dừng giữa chừng, gọi từ luồng khác: chờ tệp đang truyền xong rồi chào PC, để PC biết đây là chủ động
+    /// ngắt chứ không phải mất kết nối. Quá thời gian chờ thì thôi, bên gọi tự cắt.
+    /// </summary>
+    public void EndEarly(TimeSpan wait)
+    {
+        if (!_wire.TryEnter(wait)) return;
+        try
+        {
+            if (_ended) return;
+            if (_stream.CanTimeout) _stream.ReadTimeout = _stream.WriteTimeout = (int)wait.TotalMilliseconds;
+            Exchange(Op.Bye, []);
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+        {
+            // Đường truyền đã hỏng: PC sẽ coi là mất kết nối.
+        }
+        finally { _wire.Exit(); }
     }
 
     /// <param name="verifiedId">Id bên kia đã được TLS xác minh; không tin Id do bên kia tự khai.</param>
@@ -65,6 +105,18 @@ public sealed class SyncClient : ISyncEndpoint
     public void SetPending(IReadOnlyCollection<string> paths) => Call(Op.SetPending, JsonSerializer.SerializeToUtf8Bytes(paths));
     public void SetSessionOpen(bool open) => Call(Op.SessionOpen, [open ? (byte)1 : (byte)0]);
     public void Commit(FolderSnapshot newBase) => Call(Op.Commit, SnapshotJson.Serialize(newBase));
+
+    /// <summary>
+    /// Báo tiến độ cho PC. Nhiều tệp nhỏ thì chỉ báo vài lần mỗi giây để không làm chậm việc chép;
+    /// đổi giai đoạn hoặc sắp chép tệp lớn thì luôn báo.
+    /// </summary>
+    public void Report(SyncProgress p)
+    {
+        if (_reportOff) return;
+        if (p.Phase == _reported && p.Size < BigFile && Stopwatch.GetElapsedTime(_reportedAt) < ReportEvery) return;
+        if (Exchange(Op.Progress, JsonSerializer.SerializeToUtf8Bytes(p)).Op != Op.Ok) _reportOff = true;
+        (_reported, _reportedAt) = (p.Phase, Stopwatch.GetTimestamp());
+    }
 
     public void Bye() => Call(Op.Bye);
 }

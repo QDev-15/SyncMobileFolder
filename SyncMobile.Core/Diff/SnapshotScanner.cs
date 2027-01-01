@@ -8,12 +8,14 @@ namespace SyncMobile.Core.Diff;
 public static class SnapshotScanner
 {
     /// <param name="known">Lần quét trước: tệp có cùng cỡ và giờ sửa thì dùng lại hash, khỏi đọc lại nội dung.</param>
-    public static FolderSnapshot Scan(IFileSystem fs, FolderSnapshot? known = null)
+    /// <param name="onFile">Gọi trước mỗi tệp với số tệp đã xem xong.</param>
+    public static FolderSnapshot Scan(IFileSystem fs, FolderSnapshot? known = null, Action<int>? onFile = null)
     {
         var entries = new List<FileEntry>();
         var unreadable = new List<string>();
         foreach (var path in fs.ListFiles())
         {
+            onFile?.Invoke(entries.Count + unreadable.Count);
             try
             {
                 var stat = fs.Stat(path); // lấy TRƯỚC khi đọc: sửa trong lúc đọc sẽ lộ ra ở bước kiểm tra lại

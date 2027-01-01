@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:p="clr-namespace:SyncMobile.Phone"
+             xmlns:c="clr-namespace:SyncMobile.Controls"
              x:Class="SyncMobile.Phone.ChooseFolderPage"
              x:DataType="p:ChooseFolderViewModel"
              NavigationPage.HasNavigationBar="False"
@@ -48,6 +49,32 @@
                     <Label Text="{Binding Chosen}" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="15" />
                 </VerticalStackLayout>
 
+                <Border IsVisible="{Binding ShowSteps}" Style="{StaticResource PhoneCard}" Padding="16,6">
+                    <VerticalStackLayout>
+                        <Grid ColumnDefinitions="28,*" ColumnSpacing="13" Padding="0,10">
+                            <c:StatusBadge Look="{Binding FolderStep}" Glyph="{x:Static c:Glyphs.Check}" WidthRequest="28" HeightRequest="28" VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="1">
+                                <Label Text="Chuẩn bị folder" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="14.5" />
+                                <Label Text="Trên điện thoại này" Style="{StaticResource PhoneText}" FontSize="12.5" TextColor="#64748b" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Grid ColumnDefinitions="28,*" ColumnSpacing="13" Padding="0,10">
+                            <c:StatusBadge Look="{Binding PairStep}" Glyph="{x:Static c:Glyphs.Wifi}" WidthRequest="28" HeightRequest="28" VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="1">
+                                <Label Text="{Binding PairText}" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="14.5" />
+                                <Label Text="Thường mất vài giây" Style="{StaticResource PhoneText}" FontSize="12.5" TextColor="#64748b" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Grid ColumnDefinitions="28,*" ColumnSpacing="13" Padding="0,10">
+                            <c:StatusBadge Look="Off" Glyph="{x:Static c:Glyphs.Up}" WidthRequest="28" HeightRequest="28" VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="1">
+                                <Label Text="Bắt đầu đồng bộ" Style="{StaticResource PhoneText}" FontFamily="InterSemiBold" FontSize="14.5" />
+                                <Label Text="Tự chạy khi ghép xong" Style="{StaticResource PhoneText}" FontSize="12.5" TextColor="#64748b" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
                 <Label Text="{Binding Error}" IsVisible="{Binding HasError}" Style="{StaticResource PhoneText}" TextColor="#b91c1c" />
             </VerticalStackLayout>
         </ScrollView>
@@ -59,7 +86,13 @@
                     <Label Grid.Column="1" Text="{Binding Info}" Style="{StaticResource PhoneText}" FontSize="12.5" TextColor="#1e40af" />
                 </Grid>
             </Border>
-            <Button Text="{Binding ConfirmText}" Style="{StaticResource PhonePrimary}" Command="{Binding ConfirmCommand}" />
+            <Button Text="{Binding ConfirmText}" Style="{StaticResource PhonePrimary}" Command="{Binding ConfirmCommand}" IsVisible="{Binding CanEdit}" />
+            <Border IsVisible="{Binding IsBusy}" HeightRequest="52" StrokeThickness="0" StrokeShape="RoundRectangle 14" BackgroundColor="#1e40af">
+                <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                    <c:SpinnerView Color="White" WidthRequest="18" HeightRequest="18" VerticalOptions="Center" />
+                    <Label Text="{Binding BusyText}" Style="{StaticResource PhoneText}" FontFamily="InterBold" FontSize="15" TextColor="White" />
+                </HorizontalStackLayout>
+            </Border>
         </VerticalStackLayout>
     </Grid>
 </ContentPage>

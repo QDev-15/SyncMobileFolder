@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SyncMobile.Controls;
 using SyncMobile.Storage;
 using AUri = Android.Net.Uri;
 
@@ -42,11 +43,28 @@ public partial class ChooseFolderViewModel(string pcName, bool isChange, Func<st
     public Color ExistingFill => Fill(HasChosen && !IsNew);
     public Color NewFill => Fill(HasChosen && IsNew);
 
+    /// <summary>Đang tạo folder, ghép đôi: hiện các bước và khoá lựa chọn.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEdit), nameof(ShowSteps))]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FolderStep), nameof(PairStep))]
+    public partial bool FolderReady { get; set; }
+
+    public bool CanEdit => !IsBusy;
+    public bool ShowSteps => IsBusy && !isChange;
+    public string BusyText => isChange ? "Đang đổi folder…" : "Đang kết nối…";
+    public string PairText => $"Ghép với {pcName}";
+    public LinkVisual FolderStep => FolderReady ? LinkVisual.Done : LinkVisual.Busy;
+    public LinkVisual PairStep => FolderReady ? LinkVisual.Busy : LinkVisual.Off;
+
     [RelayCommand] private Task PickExistingAsync() => PickAsync(false);
     [RelayCommand] private Task PickNewAsync() => PickAsync(true);
 
     private async Task PickAsync(bool isNew)
     {
+        if (IsBusy) return;
         Error = "";
         if (await FolderPicker.PickAsync() is not { } uri) return; // người dùng bấm quay lại
         _picked = uri;
@@ -60,15 +78,20 @@ public partial class ChooseFolderViewModel(string pcName, bool isChange, Func<st
         try
         {
             Error = "";
+            FolderReady = false;
+            IsBusy = true;
+            await Task.Yield(); // cho giao diện kịp vẽ trước khi tạo folder
             if (IsNew)
             {
                 _picked = FolderPicker.CreateChild(_picked!, NewFolderName);
                 Chosen = FolderPicker.Describe(_picked.ToString()!);
                 IsNew = false; // bấm lại (sau khi lỗi mạng) thì dùng folder vừa tạo, không tạo thêm
             }
+            FolderReady = true;
             await onConfirm(_picked!.ToString()!);
         }
-        catch (Exception ex) { Error = ex.Message; }
+        catch (Exception ex) { Error = ViewModels.SyncText.Error(ex); }
+        finally { IsBusy = false; }
     }
 
     private static string SafeName(string name)

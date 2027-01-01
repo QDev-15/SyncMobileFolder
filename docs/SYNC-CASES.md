@@ -156,6 +156,20 @@ Hiện app hiểu đổi tên là "xóa tên cũ, thêm tên mới".
 | F2 | Bên kia gửi đường dẫn trỏ ra ngoài folder (`../…`) | Bị từ chối | Từ chối mọi đường dẫn ra ngoài folder | ✅ |
 | F3 | Nghe lén trên mạng | TLS hai chiều, đã thử trên Note 10+ | Mã hóa kênh truyền | ✅ |
 
+## P. Báo tiến độ cho giao diện
+
+| # | Tình huống | Hiện tại | Cách giải quyết | |
+|---|---|---|---|---|
+| P1 | Đồng bộ nhiều file | Đếm đủ từng file rồi báo xong; không có gì để chép cũng báo xong | Số đã xong / tổng số, tên file, chiều chép | ✅ |
+| P2 | Đang nối, không ai sửa gì | Im lặng, không nhấp nháy | Vòng kiểm tra nền chỉ báo khi có thay đổi thật | ✅ |
+| P3 | Một file lỗi ở mọi vòng | Báo một lần | Không báo lại khi vẫn là file đó | ✅ |
+| P4 | Hai máy cùng xem tiến độ | Cùng một số | Điện thoại gửi tiến độ sang PC (`Op.Progress`) | ✅ |
+| P5 | Phân biệt chủ động ngắt và mất kết nối | PC báo riêng `Lost` | Có lời chào cuối là ngắt, không có là mất kết nối | ✅ |
+| P6 | Một máy còn bản cũ | Vẫn đồng bộ, chỉ thiếu tiến độ bên PC | PC cũ không hiểu thì điện thoại thôi gửi | ✅ |
+| P7 | Bấm Huỷ lúc đang kết nối | Dừng ngay, không báo lỗi | Huỷ được từ bước mở kết nối | ✅ |
+| P8 | Đứt giữa lần chép đầu | N4 hỏi cả những file PC vừa nhận từ điện thoại | Bỏ khỏi câu hỏi những file PC chỉ nhận, không sửa | ⬜ |
+| P9 | Bấm Ngắt lúc đang quét hoặc đang chép dở | Dừng ở giữa hai tệp, PC báo là ngắt | Cho 2 giây làm nốt, rồi chào PC trước khi đóng; chỉ cắt ngang khi kẹt ở một tệp lớn | ✅ |
+
 ## S. Sao lưu và khôi phục (chức năng riêng)
 
 | # | Tình huống | Cách giải quyết | |

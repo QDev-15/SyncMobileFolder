@@ -21,10 +21,12 @@ public sealed class SyncServer
     private readonly PeerInfo _me;
     private readonly Func<PeerInfo, PairStore> _storeFor;
     private readonly Action<FileActivity>? _onActivity;
+    private readonly Action<SyncProgress>? _onProgress;
 
     /// <param name="storeFor">Trả về trạng thái riêng của cặp ghép với thiết bị vừa chào.</param>
-    public SyncServer(IFileSystem fs, PeerInfo me, Func<PeerInfo, PairStore> storeFor, Action<FileActivity>? onActivity = null)
+    public SyncServer(IFileSystem fs, PeerInfo me, Func<PeerInfo, PairStore> storeFor, Action<FileActivity>? onActivity = null, Action<SyncProgress>? onProgress = null)
     {
+        _onProgress = onProgress;
         _onActivity = onActivity;
         _fs = fs;
         _me = me;
@@ -32,9 +34,11 @@ public sealed class SyncServer
     }
 
     /// <summary>Phục vụ cho tới khi nhận Bye hoặc mất kết nối. verifiedPeerId: vân tay đã được TLS xác minh. first: lệnh đầu tiên nếu bên gọi đã đọc trước.</summary>
-    public void Serve(Stream stream, string verifiedPeerId, (byte Op, byte[] Payload)? first = null)
+    /// <returns>true nếu bên kia chủ động ngắt, false nếu mất kết nối.</returns>
+    public bool Serve(Stream stream, string verifiedPeerId, (byte Op, byte[] Payload)? first = null)
     {
         LocalEndpoint? local = null;
+        bool reports = false;
         try
         {
             while (true)
@@ -51,6 +55,13 @@ public sealed class SyncServer
                         local = new LocalEndpoint(_fs, _me, _storeFor(peer));
                         reply = JsonSerializer.SerializeToUtf8Bytes(_me);
                     }
+                    else if (op == Op.Progress)
+                    {
+                        var p = JsonSerializer.Deserialize<SyncProgress>(payload)!;
+                        reports = true;
+                        _onProgress?.Invoke(p);
+                        reply = [];
+                    }
                     else
                     {
                         reply = Handle(local ?? throw new InvalidOperationException("Chưa chào hỏi."), op, payload);
@@ -63,12 +74,15 @@ public sealed class SyncServer
                 }
                 Frame.Write(stream, status, reply);
                 if (status == Op.Ok && ActivityOf(op) is { } kind) _onActivity?.Invoke(new FileActivity(kind, PathOf(op, payload)));
-                if (op == Op.Bye) return;
+                // Điện thoại bản cũ không báo tiến độ: chốt xong một lượt nghĩa là hai bên đã khớp.
+                if (op == Op.Commit && status == Op.Ok && !reports) _onProgress?.Invoke(new SyncProgress(SyncPhase.Done));
+                if (op == Op.Bye) return true;
             }
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {
             // Mất kết nối: kết thúc phiên, phần dưới ghi sổ.
+            return false;
         }
         finally
         {

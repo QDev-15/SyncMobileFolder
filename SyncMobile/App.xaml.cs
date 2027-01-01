@@ -26,11 +26,21 @@ public partial class App : Application
 			TitleBar = BuildTitleBar(),
 		};
 		// Đóng app: ngắt điện thoại đàng hoàng và ghi lại những thay đổi chưa kịp gửi.
+		PauseMotionWhenHidden(window);
 		window.Destroying += (_, _) => _services.GetRequiredService<Services.PcSyncService>().Dispose();
 		return window;
 #else
-		return new Window(new NavigationPage(_services.GetRequiredService<MainPage>()));
+		var window = new Window(new NavigationPage(_services.GetRequiredService<MainPage>()));
+		PauseMotionWhenHidden(window);
+		return window;
 #endif
+	}
+
+	private static void PauseMotionWhenHidden(Window window)
+	{
+		window.Stopped += (_, _) => Controls.Motion.Paused = true;
+		window.Resumed += (_, _) => Controls.Motion.Paused = false;
+		window.Activated += (_, _) => Controls.Motion.Paused = false;
 	}
 
 #if WINDOWS

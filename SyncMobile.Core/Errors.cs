@@ -15,4 +15,8 @@ public sealed class FolderUnavailableException(string message, Exception? inner 
 public sealed class SyncFileException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>Không được phép bắt đầu phiên (sai loại thiết bị, folder chưa ghép mà đã có file…).</summary>
-public sealed class SyncRefusedException(string message) : Exception(message);
+/// <param name="phoneFolderReplaced">Cách sửa là chọn lại folder trên điện thoại.</param>
+public sealed class SyncRefusedException(string message, bool phoneFolderReplaced = false) : Exception(message)
+{
+    public bool PhoneFolderReplaced { get; } = phoneFolderReplaced;
+}

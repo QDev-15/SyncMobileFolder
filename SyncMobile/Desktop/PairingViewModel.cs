@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SyncMobile.Controls;
 using SyncMobile.Services;
 using ZXing;
 using ZXing.Common;
@@ -16,6 +17,20 @@ public partial class PairingViewModel(PcSyncService service) : ObservableObject
     [ObservableProperty] public partial bool IsOpen { get; set; }
     [ObservableProperty] public partial string Folder { get; set; } = "";
     [ObservableProperty] public partial string Status { get; set; } = "";
+
+    /// <summary>Mã tự đổi sau bao lâu.</summary>
+    [ObservableProperty] public partial string Remaining { get; set; } = "";
+
+    /// <summary>Tên điện thoại vừa ghép xong; rỗng = còn đang chờ quét.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWaiting), nameof(IsPaired), nameof(PairedText), nameof(PairedVisual), nameof(Subtitle))]
+    public partial string PairedName { get; set; } = "";
+
+    public bool IsPaired => PairedName.Length > 0;
+    public bool IsWaiting => !IsPaired;
+    public string PairedText => $"Đã ghép với {PairedName}";
+    public LinkVisual PairedVisual => IsPaired ? LinkVisual.Done : LinkVisual.Off;
+    public string Subtitle => IsPaired ? "Ghép đôi thành công" : "Chọn folder, rồi quét mã trên điện thoại";
     [ObservableProperty] public partial IDrawable? Qr { get; set; }
 
     public void Open()
@@ -23,6 +38,7 @@ public partial class PairingViewModel(PcSyncService service) : ObservableObject
         if (service.Host is null) return;
         if (Folder.Length == 0)
             Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "SyncMobile");
+        PairedName = "";
         IsOpen = true;
         Renew();
     }
@@ -35,14 +51,30 @@ public partial class PairingViewModel(PcSyncService service) : ObservableObject
         service.Host?.ClosePairing();
     }
 
+    /// <summary>Báo thành công trong hộp thoại rồi tự đóng.</summary>
+    public async void ShowPaired(string name)
+    {
+        var version = ++_version;
+        PairedName = name;
+        await Task.Delay(2500);
+        if (version == _version) Close();
+    }
+
     private async void Renew()
     {
         var version = ++_version;
         _code = service.OpenPairing(Folder).ToString();
         Qr = new QrDrawable(_code);
-        Status = $"Máy tính này: {service.PcName} · chờ điện thoại quét mã…";
-        await Task.Delay(PcSyncService.PairingValidFor - TimeSpan.FromSeconds(15));
-        if (version == _version) Renew(); // mã sắp hết hạn: thay mã mới khi hộp còn mở
+        Status = "Đang chờ điện thoại quét mã…";
+        // Thay mã trước khi hết hạn, khi hộp còn mở.
+        var until = DateTime.UtcNow + PcSyncService.PairingValidFor - TimeSpan.FromSeconds(15);
+        while (until - DateTime.UtcNow is { Ticks: > 0 } left)
+        {
+            Remaining = $"Mã tự đổi sau {left:mm\\:ss}";
+            await Task.Delay(1000);
+            if (version != _version) return;
+        }
+        Renew();
     }
 
     [RelayCommand]

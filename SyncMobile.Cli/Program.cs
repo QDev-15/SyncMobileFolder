@@ -87,12 +87,14 @@ switch (command)
         var pc = pcs.All.FirstOrDefault(p => p.Folder == folder);
         if (pc is null) { Console.WriteLine("Folder này chưa ghép với PC nào. Hãy thêm --code."); return 1; }
 
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(int.Parse(Arg(args, "--watch", "0"))));
+        var watch = int.Parse(Arg(args, "--watch", "0"));
+        using var stop = watch > 0 ? new CancellationTokenSource(TimeSpan.FromSeconds(watch)) : new CancellationTokenSource();
         bool first = true;
         link.Run(pc, new PhysicalFileSystem(folder), new FilePairStore(folder, pc.Id), TimeSpan.FromSeconds(1), r =>
         {
             if (first || !r.Plan.IsEmpty) Report(first ? "nối" : "đang nối", r);
             first = false;
+            if (watch == 0) stop.Cancel(); // không --watch: chép một lượt rồi thoát
         }, stop.Token);
         return 0;
     }

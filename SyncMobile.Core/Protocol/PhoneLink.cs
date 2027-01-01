@@ -23,7 +23,7 @@ public sealed class PhoneLink(DeviceKey key, string name)
     /// </summary>
     public PairedPc Pair(PairingOffer offer, string phoneFolder, PairedPc? known = null)
     {
-        var (ssl, host) = Open(offer.Hosts, offer.Port, offer.PcId);
+        var (ssl, host) = Open(offer.Hosts, offer.Port, offer.PcId, CancellationToken.None);
         using (ssl)
         {
             Frame.Write(ssl, Op.Pair, new PayloadWriter().String(offer.Token).String(name).ToArray());
@@ -38,41 +38,52 @@ public sealed class PhoneLink(DeviceKey key, string name)
 
     /// <summary>
     /// Nối, đồng bộ sang PC, rồi giữ kết nối và đồng bộ hai chiều cho tới khi huỷ. Mất kết nối thì ném
-    /// IOException; bên gọi tự quyết khi nào nối lại. Huỷ giữa lúc đang gửi tệp lớn thì chỉ chờ 2 giây rồi
-    /// cắt ngang: tệp dở nằm ở tệp tạm, lần nối sau gửi lại.
+    /// IOException; bên gọi tự quyết khi nào nối lại. Huỷ thì cho 2 giây làm nốt lượt đang chạy, sau đó dừng ở
+    /// giữa hai tệp. Tệp lớn đang gửi thì chờ thêm 2 giây rồi cắt ngang: phần dở nằm ở tệp tạm, lần sau gửi lại.
     /// </summary>
-    public void Run(PairedPc pc, IFileSystem fs, PairStore store, TimeSpan interval, Action<SyncResult> onResult, CancellationToken ct)
+    public void Run(PairedPc pc, IFileSystem fs, PairStore store, TimeSpan interval, Action<SyncResult> onResult, CancellationToken ct,
+        Action<SyncProgress>? onProgress = null)
     {
-        var (ssl, _) = Open(pc.Hosts, pc.Port, pc.Id);
+        SslStream ssl;
+        try { (ssl, _) = Open(pc.Hosts, pc.Port, pc.Id, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+        onProgress?.Invoke(new SyncProgress(SyncPhase.Scanning));
         using var cut = new CancellationTokenSource();
         using var onCancel = ct.Register(() => cut.CancelAfter(CloseGrace));
-        using var onCut = cut.Token.Register(ssl.Dispose);
         using (ssl)
         try
         {
             SecureChannel.AllowIdle(ssl);
             var client = new SyncClient(ssl);
-            var (session, _) = NetworkSync.Start(fs, new PeerInfo(name, key.Id, DeviceKind.Mobile), client, pc.Id, store, pc.FolderId);
-            onResult(session.Connect());
+            // Dispose của đăng ký này chờ lời chào gửi xong, nên phải nằm trong khối using (ssl).
+            using var onCut = cut.Token.Register(() => { client.EndEarly(CloseGrace); ssl.Dispose(); });
+            var (session, local) = NetworkSync.Start(fs, new PeerInfo(name, key.Id, DeviceKind.Mobile), client, pc.Id, store, pc.FolderId,
+                p => { onProgress?.Invoke(p); client.Report(p); });
+            local.OnScanning = n => onProgress?.Invoke(new SyncProgress(SyncPhase.Scanning, n));
+            var first = session.Connect();
+            local.OnScanning = null; // các lượt lặp sau quét ngầm
+            onResult(first);
             while (!ct.WaitHandle.WaitOne(interval)) onResult(session.SyncOnce());
             session.Close();
             client.Bye();
         }
-        catch (Exception ex) when (ct.IsCancellationRequested && ex is IOException or ObjectDisposedException)
+        catch (Exception ex) when (ct.IsCancellationRequested && ex is IOException or ObjectDisposedException or OperationCanceledException)
         {
             // Người dùng chủ động ngắt: không phải lỗi.
         }
     }
 
-    private (SslStream Stream, string Host) Open(IReadOnlyList<string> hosts, int port, string pcId)
+    private (SslStream Stream, string Host) Open(IReadOnlyList<string> hosts, int port, string pcId, CancellationToken ct)
     {
         Exception? last = null;
         foreach (var host in hosts)
         {
+            ct.ThrowIfCancellationRequested();
             var tcp = new TcpClient();
             try
             {
-                using var timeout = new CancellationTokenSource(ConnectTimeoutMs);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(ConnectTimeoutMs);
                 tcp.ConnectAsync(host, port, timeout.Token).AsTask().GetAwaiter().GetResult();
                 return (SecureChannel.AsClient(tcp, key, pcId), host);
             }
@@ -82,6 +93,7 @@ public sealed class PhoneLink(DeviceKey key, string name)
                 last = ex;
             }
         }
+        ct.ThrowIfCancellationRequested();
         throw new IOException("Không nối được tới PC. Hãy kiểm tra hai máy cùng Wi-Fi và app trên PC đang mở.", last);
     }
 }

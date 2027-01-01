@@ -33,17 +33,19 @@ SyncMobile.Core/          .NET thuần (net10.0), KHÔNG phụ thuộc MAUI — 
   Abstractions/           IFileSystem (+ FileStat)
   FileSystems/            PhysicalFileSystem (System.IO), InMemoryFileSystem (test)
   Diff/                   SnapshotScanner (quét+hash SHA-256), DiffEngine (base↔current)
-  Sync/                   SyncSession (một lần kết nối), SyncPlanner (TRÁI TIM), SyncExecutor, SyncEndpoint, PairStore, PcFolder
+  Sync/                   SyncSession (một lần kết nối), SyncProgress (báo tiến độ), SyncPlanner (TRÁI TIM), SyncExecutor, SyncEndpoint, PairStore, PcFolder
   Security/               DeviceKey (khóa riêng của máy), SecureChannel (TLS hai chiều, so vân tay)
   Protocol/               PcHost (phía PC), PhoneLink (phía điện thoại), PairRegistry, Frame/Op, Payload, SnapshotJson+SnapshotStore, SyncServer/SyncClient (RPC),
                           NetworkSync (mở phiên qua mạng), Transport (TCP + LanDiscovery UDP), Pairing
-SyncMobile.Core.Tests/    xUnit — 117 test, PHỦ planner + end-to-end + TCP loopback + conflict.
+SyncMobile.Core.Tests/    xUnit — 128 test, PHỦ planner + end-to-end + TCP loopback + conflict + báo tiến độ.
 SyncMobile.Cli/           Console chạy lõi trên folder thật (serve/sync/scan). CHẠY ĐƯỢC NGAY trên PC.
 SyncMobile/               App MAUI, một dự án, hai giao diện khác nhau (csproj loại file theo nền tảng):
   Android                 MainPage, Phone/ (ScanPage, ChooseFolderPage), ViewModels/HomeViewModel, Services/SyncService,
                           Platforms/Android/Storage/ (SafFileSystem, SafPairStore, FolderPicker), SyncForegroundService
   Windows                 DesktopPage, Desktop/PairingViewModel (hộp QR), ViewModels/DashboardViewModel, Services/PcSyncService
-  Chung                   App, MauiProgram (DI), Services/DeviceIdentity, ViewModels/ActivityItem
+  Chung                   App, MauiProgram (DI), Services/DeviceIdentity, Services/ProgressFeed (giãn nhịp, chống nhấp nháy),
+                          ViewModels/ActivityItem, ViewModels/SyncText (lời báo + số kiểu Việt),
+                          Controls/ (StatusBadge, LinkTrack, SyncBar, SpinnerView, PulseView; hoạt ảnh đi qua MotionView)
 ```
 
 **Nguyên tắc thiết kế đẹp đã dùng**: lõi không biết mạng; `IFileSystem` trừu tượng hoá folder;
@@ -51,10 +53,10 @@ SyncMobile/               App MAUI, một dự án, hai giao diện khác nhau (
 truyền tệp → commit base). Phía chủ động (initiator) lái, phía bị động (SyncServer) phục vụ; sau phiên
 cả hai chốt cùng một base đã hội tụ.
 
-## Trạng thái (cập nhật 2026-12-31)
+## Trạng thái (cập nhật 2027-01-01)
 
 ### ✅ Xong và đã kiểm chứng
-- **Lõi**: đợt 1 và phần lõi đợt 2 trong `SYNC-CASES.md`. **117/117 test đạt**; tên test bắt đầu bằng mã case.
+- **Lõi**: đợt 1 và phần lõi đợt 2 trong `SYNC-CASES.md`. **128/128 test đạt**; tên test bắt đầu bằng mã case.
 - **App Windows**: đã chạy thật. Hiện QR, ghép đôi bằng nội dung đọc từ QR, đồng bộ hai chiều, danh sách hoạt động,
   gỡ ghép đôi. Phía điện thoại trong lần thử này là `SyncMobile.Cli`, không phải điện thoại thật.
 - **Lõi mạng trên Note 10+ (Android 12)**: ghép + đồng bộ hai chiều qua TLS, bằng màn hình tạm cũ và folder riêng của app.
@@ -62,6 +64,9 @@ cả hai chốt cùng một base đã hội tụ.
 - **App Android mới trên Note 10+**: quét QR bằng camera, chọn folder qua SAF, đồng bộ lần đầu với app Windows (mới thử 1 file, hash khớp).
 - **Bộ cài Windows**: `installer/build.ps1` tạo `artifacts/SyncMobile-Setup-1.0.exe` (khoảng 80 MB, kèm .NET). App trong gói đã mở được;
   chưa thử chạy chính bộ cài.
+
+- **Giao diện trạng thái mới** (kết nối, kiểm tra, tiến độ, xong, mất kết nối, đếm ngược, ngắt; thông báo nền): đã đi hết vòng giữa
+  app Windows và máy ảo Android 16, 400 file khớp hash. Chưa chạy trên Note 10+.
 
 ### 🟡 Đã viết, CHƯA thử kỹ
 - Trên điện thoại: sửa/xóa/đổi tên qua `SafFileSystem`, đổi folder (N10), chạy nền khi tắt màn hình, tự nối lại.
@@ -74,7 +79,12 @@ cả hai chốt cùng một base đã hội tụ.
 - PC đổi địa chỉ IP thì điện thoại chưa tự tìm lại; ghim folder vào Explorer; chạy nền ở khay hệ thống; Wi-Fi Direct/hotspot.
 
 ### ⚠️ Môi trường
-- Đĩa chật: 2026-12-31 C còn khoảng 38 GB, D khoảng 6 GB. Kiểm tra trước khi build MAUI.
+- Đĩa: 2027-01-01 C còn khoảng 26 GB, D khoảng 59 GB. Kiểm tra trước khi build MAUI.
+- .NET SDK 11 nằm ở `%LOCALAPPDATA%\Microsoft\dotnet`, không có trong PATH: đặt `DOTNET_ROOT` và gọi `dotnet.exe` ở đó.
+  Lõi, test và CLI dùng `dotnet` 10 bình thường.
+- Build Android phải thêm `"-p:AndroidSdkDirectory=$env:LOCALAPPDATA\Android\Sdk"` (SDK trong Program Files thiếu API 37).
+- Chạy thử app Windows cạnh bản đã cài (chỉ bản Debug): đặt `SYNCMOBILE_PORT` và `SYNCMOBILE_DATA`,
+  nếu không app thử sẽ ghi vào danh sách ghép đôi thật.
 - `NUGET_PACKAGES` (biến User) trỏ tới `D:\NuGetPackages`, nhưng phiên chưa nạp biến này sẽ dùng `C:\Users\<user>\.nuget\packages`.
 - PC nghe cố định cổng **45500**. Chỉ mở một cửa sổ app; đóng app trước khi build Windows.
 - `AppShell.xaml` là file thừa của template, không ai dùng.

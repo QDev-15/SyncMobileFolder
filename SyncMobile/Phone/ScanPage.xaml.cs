@@ -1,3 +1,4 @@
+using SyncMobile.Controls;
 using SyncMobile.Core.Protocol;
 using SyncMobile.ViewModels;
 using ZXing.Net.Maui;
@@ -47,7 +48,21 @@ public partial class ScanPage : ContentPage
         }
         _done = true;
         Camera.IsDetecting = false;
-        await _home.OnScannedAsync(offer);
+        ShowFound(offer);
+        if (await _home.OnScannedAsync(offer, this)) return;
+        Found.IsVisible = false;
+        Paste.IsEnabled = true;
+        _done = false;
+        Camera.IsDetecting = true;
+    }
+
+    private void ShowFound(PairingOffer offer)
+    {
+        FoundText.Text = _home.IsKnown(offer) ? $"Đang kết nối với {offer.PcName}…" : "Đang mở bước chọn folder…";
+        Paste.IsEnabled = false;
+        (FoundBadge.Glyph, FoundBadge.Look) = (Glyphs.Check, LinkVisual.Off);
+        Found.IsVisible = true;
+        FoundBadge.Look = LinkVisual.Done;
     }
 
     private async void OnBack(object? sender, EventArgs e) => await Navigation.PopAsync();
